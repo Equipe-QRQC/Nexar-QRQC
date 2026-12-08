@@ -40,6 +40,7 @@ $('btnRaioX').addEventListener('click', () => {
   $('btnRaioX').classList.toggle('ativo', ativo);
   viewer.raioX(ativo);
 });
+$('sliderExplodir').addEventListener('input', (ev) => viewer.explodir(Number(ev.target.value) / 100));
 
 async function carregarModelo() {
   const r = await fetch(`/api/maquinas/${MID}/modelo3d`);

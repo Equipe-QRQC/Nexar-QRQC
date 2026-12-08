@@ -14,6 +14,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Viewer3D } from '/static/js/viewer3d/viewer.js';
+import { mapearPecas, aplicarRaioX, aplicarExplosao } from '/static/js/viewer3d/pecas.js';
 
 const LARG = 40, PROF = 22.5;               // planta 16:9 em unidades de cena
 const COR = { ok: 0x059669, atencao: 0xD97706, parada: 0xDC2626 };
@@ -89,7 +90,7 @@ export async function criarFabrica3D(container, { onSelect } = {}) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.maxPolarAngle = Math.PI * 0.47;
-  controls.minDistance = 4;
+  controls.minDistance = 1.5;                 // chega perto o bastante para ver uma peça
   controls.maxDistance = 70;
   controls.screenSpacePanning = false;        // arrastar com o botão direito anda pelo piso
 
@@ -146,6 +147,7 @@ export async function criarFabrica3D(container, { onSelect } = {}) {
   const maquinas3d = new Map();       // id → { grupo, anel, disco, tag, meshes, raio, altura, dados }
   const cacheGLB = new Map();         // arquivo → Promise<Object3D> (os dois tornos usam o mesmo CAD)
   let selecionada = null, sobre = null;
+  let raioXAtivo = false, explosao = 0;   // valem para a máquina em foco
 
   async function montarModelo(m) {
     const r = await fetch(`/api/maquinas/${m.id}/modelo3d`);
@@ -216,6 +218,8 @@ export async function criarFabrica3D(container, { onSelect } = {}) {
     const corpo = modelo || caixaGenerica();
     grupo.add(corpo);
     corpo.traverse(o => { if (o.isMesh) item.meshes.push(o); });
+    // Peças do CAD: só as máquinas com modelo têm; a caixa genérica fica sem.
+    item.pecas = modelo ? mapearPecas(corpo) : null;
     const caixa = new THREE.Box3().setFromObject(corpo);
     const tam = caixa.getSize(new THREE.Vector3());
     item.raio = Math.max(tam.x, tam.z) * 0.45 + 0.3;
@@ -364,6 +368,10 @@ export async function criarFabrica3D(container, { onSelect } = {}) {
     selecionar(id) {
       const antes = maquinas3d.get(selecionada);
       selecionada = id;
+      // A máquina que sai de foco volta montada e opaca: Raio-X e vista
+      // explodida valem só para a selecionada, senão o mapa vira um borrão.
+      if (antes?.pecas) { aplicarRaioX(antes.pecas, false); aplicarExplosao(antes.pecas, 0); }
+      raioXAtivo = false; explosao = 0;
       if (antes) { pintar(antes); preencherEtiqueta(antes); }
       const item = maquinas3d.get(id);
       if (!item) { voarPara(visaoGeral()); return; }
@@ -374,6 +382,18 @@ export async function criarFabrica3D(container, { onSelect } = {}) {
       voarPara({ pos: alvo.clone().add(new THREE.Vector3(0.35, 0.6, 1).normalize().multiplyScalar(dist)), alvo });
     },
     enquadrar() { voarPara(visaoGeral()); },
+    /** A máquina em foco tem CAD? Sem ele não há peças para revelar nem desmontar. */
+    temPecas() { return !!maquinas3d.get(selecionada)?.pecas; },
+    raioX(ativo) {
+      raioXAtivo = ativo;
+      const item = maquinas3d.get(selecionada);
+      if (item?.pecas) aplicarRaioX(item.pecas, ativo);
+    },
+    explodir(t) {
+      explosao = t;
+      const item = maquinas3d.get(selecionada);
+      if (item?.pecas) aplicarExplosao(item.pecas, t);
+    },
     ligar(ativo) {
       renderer.setAnimationLoop(ativo ? quadro : null);
       if (ativo) relogio.reset?.();

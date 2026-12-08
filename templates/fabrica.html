@@ -83,6 +83,13 @@
   .fb3-carregando[hidden] { display:none; }
   .fb3-carregando i { color:var(--primary); font-size:18px; }
   .fb3-btn-geral { position:absolute; right:12px; bottom:12px; z-index:2; }
+  .fb3-ferramentas { position:absolute; left:12px; bottom:12px; z-index:2; display:flex; gap:8px; align-items:center;
+    padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.96); box-shadow:0 2px 8px rgba(15,23,42,.18); }
+  .fb3-ferramentas[hidden] { display:none !important; }
+  .fb3-ferramentas .btn { box-shadow:none; }
+  .fb3-explodir { display:inline-flex; align-items:center; gap:6px; font:600 12px var(--font); color:var(--text-muted); }
+  .fb3-explodir input { width:96px; accent-color:var(--primary); }
+  .fb3-ferramentas.inativa { opacity:.55; }
   .fb3-tag { pointer-events:auto; display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 7px; border-radius:999px;
     border:1.5px solid transparent; background:rgba(255,255,255,.96); box-shadow:0 2px 8px rgba(15,23,42,.18);
     font:600 12px var(--font); color:var(--text); white-space:nowrap; cursor:pointer; }
@@ -142,6 +149,19 @@
         <button type="button" class="btn btn-outline btn-sm fb3-btn-geral" id="btnVisaoGeral" title="Ver a fábrica inteira">
           <i class="fas fa-expand"></i> Visão geral
         </button>
+        <div class="fb3-ferramentas inativa" id="ferramentas3d" role="group" aria-label="Ferramentas da máquina selecionada">
+          <button type="button" class="btn btn-outline btn-sm" id="btnEnquadrarFab" title="Enquadrar a máquina selecionada" disabled>
+            <i class="fas fa-crosshairs"></i>
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnRaioXFab" title="Raio-X: ver peças internas" disabled>
+            <i class="fas fa-x-ray"></i> Raio-X
+          </button>
+          <label class="fb3-explodir" title="Desmontar: afasta as peças para ver cada uma">
+            <i class="fas fa-object-ungroup"></i>
+            <input type="range" id="sliderExplodirFab" min="0" max="100" value="0"
+                   aria-label="Vista explodida (desmontar peças)" disabled />
+          </label>
+        </div>
       </div>
       <p class="fb-dica" id="dica"><i class="fas fa-hand-pointer"></i> Toque numa máquina para ver a situação. A página atualiza sozinha a cada minuto.</p>
     </div>
@@ -257,6 +277,7 @@
     selecionada = id;
     document.querySelectorAll('.fb-maq').forEach(b => b.classList.toggle('sel', +b.dataset.id === id));
     f3d?.selecionar(id);
+    ferramentas3d();
     painel();
     if (id && window.matchMedia('(max-width: 1100px)').matches) $('painel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -316,6 +337,7 @@
         f3d = inst;
         await inst.atualizar(maquinas, selecionada);
         if (selecionada) inst.selecionar(selecionada);
+        ferramentas3d();
       });
       try { await f3dCarregando; } catch (e) {
         console.error(e);
@@ -330,6 +352,32 @@
     if (!editando) mostrarVista(b.dataset.vista);
   }));
   $('btnVisaoGeral').addEventListener('click', () => selecionar(null));
+
+  // ── Raio-X e desmontar: valem para a máquina selecionada ────────────────
+  // Sem máquina em foco, ou sem CAD dela, não há peças para revelar: a barra
+  // fica à vista mas apagada, para o operador saber que precisa escolher uma.
+  function ferramentas3d() {
+    const barra = $('ferramentas3d');
+    if (!barra) return;
+    const ok = !!(f3d && selecionada && f3d.temPecas());
+    barra.classList.toggle('inativa', !ok);
+    barra.title = ok ? '' : (selecionada ? 'Esta máquina não tem modelo 3D detalhado'
+                                         : 'Escolha uma máquina para usar estas ferramentas');
+    $('btnEnquadrarFab').disabled = !selecionada;
+    $('btnRaioXFab').disabled = !ok;
+    $('sliderExplodirFab').disabled = !ok;
+    $('btnRaioXFab').classList.remove('btn-primary');
+    $('btnRaioXFab').classList.add('btn-outline');
+    $('sliderExplodirFab').value = 0;
+  }
+  $('btnEnquadrarFab').addEventListener('click', () => { if (selecionada) f3d?.selecionar(selecionada); });
+  $('btnRaioXFab').addEventListener('click', (ev) => {
+    const ativo = ev.currentTarget.classList.contains('btn-outline');
+    ev.currentTarget.classList.toggle('btn-outline', !ativo);
+    ev.currentTarget.classList.toggle('btn-primary', ativo);
+    f3d?.raioX(ativo);
+  });
+  $('sliderExplodirFab').addEventListener('input', (ev) => f3d?.explodir(Number(ev.target.value) / 100));
   // Aba escondida: para de renderizar o 3D
   document.addEventListener('visibilitychange', () => f3d?.ligar(vista === '3d' && !document.hidden));
 

@@ -30,7 +30,11 @@ export async function criarCard3D(container, opcoes) {
   const fonte = el('span', { class: 'v3d-fonte' }, '');
   const bEnq = el('button', { class: 'v3d-btn', type: 'button', title: 'Enquadrar a máquina', html: '<i class="fas fa-expand"></i>' });
   const bRx = el('button', { class: 'v3d-btn', type: 'button', title: 'Raio-X: ver peças internas', html: '<i class="fas fa-x-ray"></i> Raio-X' });
-  const barra = el('div', { class: 'v3d-toolbar' }, titulo, fonte, bEnq, bRx);
+  const sExp = el('input', { type: 'range', min: '0', max: '100', value: '0',
+                            'aria-label': 'Vista explodida (desmontar peças)' });
+  const lExp = el('label', { class: 'v3d-explodir', title: 'Desmontar: afasta as peças para ver cada uma' },
+                  el('i', { class: 'fas fa-object-ungroup' }), sExp);
+  const barra = el('div', { class: 'v3d-toolbar' }, titulo, fonte, bEnq, bRx, lExp);
   if (o.linkCompleto) {
     barra.append(el('a', { class: 'v3d-btn', href: o.linkCompleto, title: 'Abrir a visualização completa',
                            'aria-label': 'Abrir a visualização completa',
@@ -60,6 +64,8 @@ export async function criarCard3D(container, opcoes) {
   });
 
   bEnq.addEventListener('click', () => viewer.enquadrar());
+  sExp.addEventListener('input', () => viewer.explodir(Number(sExp.value) / 100));
+  sExp.addEventListener('change', () => viewer.enquadrar());   // reenquadra ao soltar
   bRx.addEventListener('click', () => {
     const ativo = !bRx.classList.contains('ativo');
     bRx.classList.toggle('ativo', ativo);
@@ -102,6 +108,7 @@ export async function criarCard3D(container, opcoes) {
     fonte.textContent = info.modelo.fonte === 'glb' ? 'Modelo do fabricante' : 'Modelo ilustrativo';
     fonte.classList.toggle('cad', info.modelo.fonte === 'glb');
     bRx.classList.remove('ativo');
+    sExp.value = 0;            // modelo novo entra montado
     try {
       await viewer.carregar(info.modelo, info.componentes);
     } catch (e) {
