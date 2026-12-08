@@ -43,7 +43,7 @@ function rolarPara(elemento) {
 function iniciarViewer() {
   if (viewer) return;
   viewer = new Viewer3D($('stage'), {
-    onPick: (id) => escolherPeca(id, { doModelo: true }),
+    onPick: (id) => (id ? escolherPeca(id, { doModelo: true }) : limparPeca()),
     onRaioX: (ativo) => $('btnRaioX').classList.toggle('ativo', ativo),
   });
   $('btnEnquadrar').addEventListener('click', () => viewer.enquadrar());

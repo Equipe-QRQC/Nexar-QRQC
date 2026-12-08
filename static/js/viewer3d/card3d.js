@@ -56,7 +56,8 @@ export async function criarCard3D(container, opcoes) {
 
   const viewer = new Viewer3D(palco, {
     onPick: (id, nome) => {
-      viewer.destacar([{ id, severidade: 'op', texto: `${nome} (indicado)` }]);
+      // id nulo = clique no vazio: o visualizador já limpou ponto e destaques
+      if (id) viewer.destacar([{ id, severidade: 'op', texto: `${nome} (indicado)` }]);
       mostrarMarcacao(nome);
       if (o.onPick) o.onPick(id, nome);
     },

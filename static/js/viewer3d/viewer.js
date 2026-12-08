@@ -612,6 +612,13 @@ export class Viewer3D {
           this.marcarPonto(h.ponto, h.id);
           this.selecionar(h.id);
           if (this.onPick) this.onPick(h.id, this.nomeDe(h.id));
+        } else {
+          // Clique no vazio desmarca: é o gesto que todo mundo tenta primeiro,
+          // e antes só o botão "Limpar" desfazia a escolha.
+          this.limparPonto();
+          this.limparDestaques();
+          this.selecionar(null);
+          if (this.onPick) this.onPick(null, null);
         }
         return;
       }
