@@ -3,6 +3,7 @@
 
 {% block head %}
 {% include 'partials/three_importmap.html' %}
+<link rel="stylesheet" href="/static/css/medidas_protetivas.css" />
 <style>
   .fb-topo { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
   .fb-resumo { display:flex; gap:8px; flex-wrap:wrap; }
@@ -82,7 +83,30 @@
     background:rgba(226,232,240,.85); color:var(--text-muted); font-size:14px; z-index:3; }
   .fb3-carregando[hidden] { display:none; }
   .fb3-carregando i { color:var(--primary); font-size:18px; }
+  .fb-risco-tag { display:inline-flex; align-items:center; gap:5px; margin-top:3px; padding:1px 7px; border-radius:999px;
+    font-weight:600; font-size:10.5px !important; }
+  .fb-risco-tag.alto { background:#FEE2E2; color:#991B1B !important; }
+  .fb-risco-tag.medio { background:#FEF3C7; color:#92400E !important; }
+  .fb-risco { display:flex; flex-direction:column; gap:4px; padding:10px 12px; border-radius:var(--radius-sm);
+    border:1px solid #E2E8F0; border-left-width:4px; background:#F8FAFC; }
+  .fb-risco.alto { border-left-color:#DC2626; background:#FEF2F2; }
+  .fb-risco.medio { border-left-color:#D97706; background:#FFFBEB; }
+  .fb-risco.baixo { border-left-color:#16A34A; }
+  .fb-risco.sem_dados { border-left-color:#94A3B8; }
+  .fb-risco-topo { display:flex; align-items:center; gap:7px; font-size:13px; }
+  .fb-risco-prazo { margin-left:auto; font:700 12px var(--font); padding:2px 8px; border-radius:999px;
+    background:rgba(15,23,42,.08); white-space:nowrap; }
+  .fb-risco small { font-size:11.5px; color:var(--text-muted); line-height:1.45; }
+  .fb-risco-motivos { font-style:italic; }
+  .fb-risco-nota { border-top:1px dashed #CBD5E1; padding-top:4px; margin-top:2px; }
   .fb3-btn-geral { position:absolute; right:12px; bottom:12px; z-index:2; }
+  .fb3-ferramentas { position:absolute; left:12px; bottom:12px; z-index:2; display:flex; gap:8px; align-items:center;
+    padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.96); box-shadow:0 2px 8px rgba(15,23,42,.18); }
+  .fb3-ferramentas[hidden] { display:none !important; }
+  .fb3-ferramentas .btn { box-shadow:none; }
+  .fb3-explodir { display:inline-flex; align-items:center; gap:6px; font:600 12px var(--font); color:var(--text-muted); }
+  .fb3-explodir input { width:96px; accent-color:var(--primary); }
+  .fb3-ferramentas.inativa { opacity:.55; }
   .fb3-tag { pointer-events:auto; display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 7px; border-radius:999px;
     border:1.5px solid transparent; background:rgba(255,255,255,.96); box-shadow:0 2px 8px rgba(15,23,42,.18);
     font:600 12px var(--font); color:var(--text); white-space:nowrap; cursor:pointer; }
@@ -142,6 +166,19 @@
         <button type="button" class="btn btn-outline btn-sm fb3-btn-geral" id="btnVisaoGeral" title="Ver a fábrica inteira">
           <i class="fas fa-expand"></i> Visão geral
         </button>
+        <div class="fb3-ferramentas inativa" id="ferramentas3d" role="group" aria-label="Ferramentas da máquina selecionada">
+          <button type="button" class="btn btn-outline btn-sm" id="btnEnquadrarFab" title="Enquadrar a máquina selecionada" disabled>
+            <i class="fas fa-crosshairs"></i>
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnRaioXFab" title="Raio-X: ver peças internas" disabled>
+            <i class="fas fa-x-ray"></i> Raio-X
+          </button>
+          <label class="fb3-explodir" title="Desmontar: afasta as peças para ver cada uma">
+            <i class="fas fa-object-ungroup"></i>
+            <input type="range" id="sliderExplodirFab" min="0" max="100" value="0"
+                   aria-label="Vista explodida (desmontar peças)" disabled />
+          </label>
+        </div>
       </div>
       <p class="fb-dica" id="dica"><i class="fas fa-hand-pointer"></i> Toque numa máquina para ver a situação. A página atualiza sozinha a cada minuto.</p>
     </div>
@@ -213,6 +250,33 @@
     });
   }
 
+  // ── Risco de parada ─────────────────────────────────────────────────────
+  // Estimativa estatística a partir do histórico de falhas (risco_parada.py).
+  // A tela mostra sempre a conta e a confiança junto do número: sem isso o
+  // operador leria "4 dias" como se fosse leitura de sensor, e não é.
+  const RISCO = {
+    alto:  { txt: 'Risco alto de parar', ic: 'fa-triangle-exclamation' },
+    medio: { txt: 'Atenção', ic: 'fa-gauge-high' },
+    baixo: { txt: 'Dentro do intervalo normal', ic: 'fa-circle-check' },
+    sem_dados: { txt: 'Sem histórico para estimar', ic: 'fa-circle-question' },
+  };
+  function blocoRisco(r) {
+    if (!r) return null;
+    const info = RISCO[r.nivel] || RISCO.sem_dados;
+    const caixa = el('div', { class: `fb-risco ${r.nivel}` });
+    const topo = el('div', { class: 'fb-risco-topo' }, ic(info.ic), el('b', {}, info.txt));
+    if (r.dias !== null && r.nivel !== 'sem_dados') {
+      topo.append(el('span', { class: 'fb-risco-prazo' }, r.dias === 0 ? 'já passou do prazo' : `~${r.dias} dia(s)`));
+    }
+    caixa.append(topo, el('small', {}, r.resumo));
+    if (r.motivos?.length) caixa.append(el('small', { class: 'fb-risco-motivos' }, `Pesa contra: ${r.motivos.join('; ')}.`));
+    if (r.nivel !== 'sem_dados') {
+      caixa.append(el('small', { class: 'fb-risco-nota' },
+        `Confiança ${r.confianca} — estimativa pelo histórico de ${r.falhas} ocorrência(s). Não prevê falha súbita.`));
+    }
+    return caixa;
+  }
+
   function painel() {
     const p = $('painel');
     const m = maquinas.find(x => x.id === selecionada);
@@ -223,13 +287,27 @@
         el('div', { class: 'fb-painel-corpo' }, ...ordenadas.map(x =>
           el('button', { type: 'button', class: 'fb-linha', onclick: () => selecionar(x.id) },
              el('i', { class: `fb-bola ${x.status}`, 'aria-hidden': 'true' }),
-             el('span', {}, el('b', {}, x.nome), el('small', {}, `${STATUS[x.status].txt}${x.total_abertas ? ' · ' + x.total_abertas + ' aberta(s)' : ''} · ${x.setor || '—'}`)),
+             el('span', {}, el('b', {}, x.nome),
+                el('small', {}, `${STATUS[x.status].txt}${x.total_abertas ? ' · ' + x.total_abertas + ' aberta(s)' : ''} · ${x.setor || '—'}`),
+                ['alto', 'medio'].includes(x.risco_parada?.nivel)
+                  ? el('small', { class: `fb-risco-tag ${x.risco_parada.nivel}` },
+                       ic('fa-gauge-high'),
+                       x.risco_parada.dias === 0 ? ' pode parar a qualquer momento'
+                                                 : ` pode parar em ~${x.risco_parada.dias} dia(s)`)
+                  : null),
              ic('fa-chevron-right')))));
       return;
     }
     const corpo = el('div', { class: 'fb-painel-corpo' });
     corpo.append(el('span', { class: `fb-chip ${m.status}`, style: 'align-self:flex-start' }, ic(STATUS[m.status].ic), STATUS[m.status].txt,
                     m.risco ? ' · risco para pessoas' : ''));
+    corpo.append(blocoRisco(m.risco_parada));
+    const medidas = el('div', { class: 'fb-medidas' });
+    corpo.append(medidas);
+    // Sensores da máquina: carregados sob demanda, ao abrir o painel dela.
+    import('/static/js/medidas_protetivas.js').then(({ montarMedidas }) => {
+      if (selecionada === m.id) montarMedidas(medidas, m.id);
+    });
     if (m.abertas.length) {
       m.abertas.forEach(o => corpo.append(el('a', { class: 'fb-oc', href: `/ocorrencia/${o.id}` },
         o.descricao, el('small', {}, `#${o.id} · ${o.quando} · ${o.status} · impacto ${o.impacto || '—'}`,
@@ -257,6 +335,7 @@
     selecionada = id;
     document.querySelectorAll('.fb-maq').forEach(b => b.classList.toggle('sel', +b.dataset.id === id));
     f3d?.selecionar(id);
+    ferramentas3d();
     painel();
     if (id && window.matchMedia('(max-width: 1100px)').matches) $('painel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -316,6 +395,7 @@
         f3d = inst;
         await inst.atualizar(maquinas, selecionada);
         if (selecionada) inst.selecionar(selecionada);
+        ferramentas3d();
       });
       try { await f3dCarregando; } catch (e) {
         console.error(e);
@@ -330,6 +410,32 @@
     if (!editando) mostrarVista(b.dataset.vista);
   }));
   $('btnVisaoGeral').addEventListener('click', () => selecionar(null));
+
+  // ── Raio-X e desmontar: valem para a máquina selecionada ────────────────
+  // Sem máquina em foco, ou sem CAD dela, não há peças para revelar: a barra
+  // fica à vista mas apagada, para o operador saber que precisa escolher uma.
+  function ferramentas3d() {
+    const barra = $('ferramentas3d');
+    if (!barra) return;
+    const ok = !!(f3d && selecionada && f3d.temPecas());
+    barra.classList.toggle('inativa', !ok);
+    barra.title = ok ? '' : (selecionada ? 'Esta máquina não tem modelo 3D detalhado'
+                                         : 'Escolha uma máquina para usar estas ferramentas');
+    $('btnEnquadrarFab').disabled = !selecionada;
+    $('btnRaioXFab').disabled = !ok;
+    $('sliderExplodirFab').disabled = !ok;
+    $('btnRaioXFab').classList.remove('btn-primary');
+    $('btnRaioXFab').classList.add('btn-outline');
+    $('sliderExplodirFab').value = 0;
+  }
+  $('btnEnquadrarFab').addEventListener('click', () => { if (selecionada) f3d?.selecionar(selecionada); });
+  $('btnRaioXFab').addEventListener('click', (ev) => {
+    const ativo = ev.currentTarget.classList.contains('btn-outline');
+    ev.currentTarget.classList.toggle('btn-outline', !ativo);
+    ev.currentTarget.classList.toggle('btn-primary', ativo);
+    f3d?.raioX(ativo);
+  });
+  $('sliderExplodirFab').addEventListener('input', (ev) => f3d?.explodir(Number(ev.target.value) / 100));
   // Aba escondida: para de renderizar o 3D
   document.addEventListener('visibilitychange', () => f3d?.ligar(vista === '3d' && !document.hidden));
 
