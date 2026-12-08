@@ -32,6 +32,7 @@ import diagnostico_local
 import empresa
 import indicadores
 import cad_import
+import risco_parada
 
 load_dotenv()
 
@@ -1412,13 +1413,19 @@ def dashboard():
         LEFT JOIN maquinas m ON o.maquina_id = m.id
         ORDER BY o.data_registro DESC LIMIT 5
     """).fetchall()
+    # Risco de parada: só as máquinas que pedem atenção vão para o dashboard.
+    nomes = {m["id"]: m["nome"] for m in conn.execute("SELECT id, nome FROM maquinas")}
+    riscos = [dict(r, id=mid, maquina=nomes.get(mid, "—"))
+              for mid, r in risco_parada.calcular(conn).items() if r["nivel"] in ("alto", "medio")]
+    riscos.sort(key=risco_parada.ordem)
     conn.close()
 
     kpis = {
         "total": total, "abertas": abertas, "resolvidas": resolvidas,
         "alto_impacto": alto_imp, "maquinas": total_maq,
     }
-    return render_template("telaInicial.html", kpis=kpis, por_tipo=por_tipo, ultimas=ultimas)
+    return render_template("telaInicial.html", kpis=kpis, por_tipo=por_tipo, ultimas=ultimas,
+                           riscos=riscos[:5])
 
 
 # Compat: rota antiga /telaInicial -> redireciona para o dashboard.
@@ -2586,6 +2593,7 @@ def _posicoes_padrao(maquinas: list[dict]) -> None:
 
 def dados_mapa_fabrica() -> list[dict]:
     conn = get_db()
+    riscos = risco_parada.calcular(conn)
     lista = []
     for r in conn.execute("SELECT id, nome, setor, modelo, fabricante, modelo_3d, mapa_x, mapa_y FROM maquinas ORDER BY nome"):
         abertas = conn.execute(
@@ -2603,6 +2611,7 @@ def dados_mapa_fabrica() -> list[dict]:
                          "parada": bool(o["maquina_parada"]), "quando": data_br(o["quando"]), "status": o["status"]}
                         for o in abertas[:4]],
             "total_abertas": len(abertas),
+            "risco_parada": riscos.get(r["id"]),
         })
     conn.close()
     _posicoes_padrao(lista)
@@ -2717,6 +2726,7 @@ def api_calor(mid: int):
 def maquina_3d(mid: int):
     conn = get_db()
     m = conn.execute("SELECT * FROM maquinas WHERE id = ?", (mid,)).fetchone()
+    risco = risco_parada.para_maquina(conn, mid) if m else None
     conn.close()
     if not m:
         flash("Máquina não encontrada.", "danger")
@@ -2725,7 +2735,7 @@ def maquina_3d(mid: int):
     if not cfg:
         flash("Esta máquina ainda não tem modelo 3D.", "warning")
         return redirect(url_for("maquinas"))
-    return render_template("maquina_3d.html", m=m, cfg=cfg, tem_cad=modelos_3d.eh_cad(cfg))
+    return render_template("maquina_3d.html", m=m, cfg=cfg, tem_cad=modelos_3d.eh_cad(cfg), risco=risco)
 
 
 # ── Indicadores de manutenção (MTTR, MTBF, disponibilidade, custo) ────────────

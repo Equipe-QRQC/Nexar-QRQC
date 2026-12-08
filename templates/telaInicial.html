@@ -133,6 +133,43 @@
 
   </div>
 
+  <!-- ── Risco de parada ──────────────────────────────────────────────────── -->
+  {% if riscos %}
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-gauge-high"></i> Risco de parada</span>
+      <a href="{{ url_for('mapa_fabrica') }}" class="btn btn-ghost btn-sm">Ver no mapa <i class="fas fa-arrow-right"></i></a>
+    </div>
+    <div class="card-body">
+      <p class="rp-aviso">
+        <i class="fas fa-circle-info"></i>
+        Estimativa pelo histórico de falhas desta planta — não substitui inspeção e não prevê falha súbita.
+        Quanto menor a confiança, menos ocorrências registradas sustentam a conta.
+      </p>
+      <ul class="rp-lista">
+        {% for r in riscos %}
+        <li class="rp-item rp-{{ r.nivel }}">
+          <div class="rp-prazo">
+            <strong>{{ r.dias }}</strong>
+            <small>{{ 'dia' if r.dias == 1 else 'dias' }}</small>
+          </div>
+          <div class="rp-texto">
+            <a href="{{ url_for('maquina_3d', mid=r.id) }}"><strong>{{ r.maquina }}</strong></a>
+            <span class="rp-tags">
+              <span class="rp-tag rp-tag-{{ r.nivel }}">{{ 'Atenção alta' if r.nivel == 'alto' else 'Atenção' }}</span>
+              <span class="rp-tag rp-conf">Confiança {{ r.confianca }}</span>
+              {% if r.para_a_maquina %}<span class="rp-tag rp-tag-parada">já parou a máquina antes</span>{% endif %}
+            </span>
+            <small>{{ r.resumo }}</small>
+            {% if r.motivos %}<small class="rp-motivos">Pesa contra: {{ r.motivos | join('; ') }}.</small>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+
   <!-- ── Últimas ocorrências ──────────────────────────────────────────────── -->
   <div class="card">
     <div class="card-header">
@@ -201,6 +238,29 @@
 </div>
 
 <style>
+  .rp-aviso { display:flex; gap:8px; margin:0 0 12px; font-size:12.5px; color:var(--text-muted); line-height:1.5; }
+  .rp-aviso i { color:var(--primary); margin-top:2px; }
+  .rp-lista { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .rp-item { display:flex; gap:14px; align-items:flex-start; padding:12px 14px;
+    border:1px solid var(--border, #E2E8F0); border-left-width:4px; border-radius:var(--radius-sm); }
+  .rp-item.rp-alto { border-left-color:#DC2626; background:#FEF2F2; }
+  .rp-item.rp-medio { border-left-color:#D97706; background:#FFFBEB; }
+  .rp-prazo { text-align:center; min-width:52px; }
+  .rp-prazo strong { display:block; font-size:22px; line-height:1; color:var(--text); }
+  .rp-prazo small { font-size:11px; color:var(--text-muted); }
+  .rp-texto { display:flex; flex-direction:column; gap:4px; }
+  .rp-texto a { text-decoration:none; color:var(--text); }
+  .rp-texto a:hover { color:var(--primary); }
+  .rp-texto small { font-size:12px; color:var(--text-muted); line-height:1.45; }
+  .rp-motivos { font-style:italic; }
+  .rp-tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .rp-tag { font-size:10.5px; font-weight:600; padding:2px 8px; border-radius:999px;
+    background:#F1F5F9; color:var(--text-muted); text-transform:uppercase; letter-spacing:.02em; }
+  .rp-tag-alto { background:#FEE2E2; color:#991B1B; }
+  .rp-tag-medio { background:#FEF3C7; color:#92400E; }
+  .rp-tag-parada { background:#E0E7FF; color:#3730A3; text-transform:none; }
+  .rp-conf { text-transform:none; }
+
   .quick-action {
     display: flex; align-items: center; gap: 12px;
     padding: 14px; border-radius: var(--radius-sm);

@@ -12,6 +12,17 @@
   .mc-bloco { background:var(--bg-card); border-bottom:1px solid var(--border); padding:16px 18px; }
   .mc-bloco h2 { font-size:15px; margin:0 0 4px; }
   .mc-sub { font-size:12.5px; color:var(--text-muted); }
+  .mc-risco { display:flex; flex-direction:column; gap:4px; padding:10px 12px; border-radius:var(--radius-sm);
+    border:1px solid var(--border); border-left-width:4px; background:#F8FAFC; }
+  .mc-risco.alto { border-left-color:#DC2626; background:#FEF2F2; }
+  .mc-risco.medio { border-left-color:#D97706; background:#FFFBEB; }
+  .mc-risco.baixo { border-left-color:#16A34A; }
+  .mc-risco-topo { display:flex; align-items:center; gap:7px; font-size:13.5px; }
+  .mc-risco-prazo { margin-left:auto; font-weight:700; font-size:12px; padding:2px 8px; border-radius:999px;
+    background:rgba(15,23,42,.08); white-space:nowrap; }
+  .mc-risco small { font-size:11.5px; color:var(--text-muted); line-height:1.45; }
+  .mc-risco-motivos { font-style:italic; }
+  .mc-risco-nota { border-top:1px dashed #CBD5E1; padding-top:4px; margin-top:2px; }
   .mc-acoes { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
   .mc-seg { display:inline-flex; border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; }
   .mc-seg button { border:none; background:var(--bg-card); padding:8px 12px; font:600 12.5px var(--font); color:var(--text-muted); cursor:pointer; min-height:36px; }
@@ -77,6 +88,21 @@
         {% if pode('manutencao') %}<a class="btn btn-outline btn-sm" href="{{ url_for('pagina_indicadores') }}"><i class="fas fa-gauge-high"></i> Indicadores</a>{% endif %}
       </div>
     </div>
+    {% if risco and risco.nivel != 'sem_dados' %}
+    <div class="mc-bloco">
+      <div class="mc-risco {{ risco.nivel }}">
+        <div class="mc-risco-topo">
+          <i class="fas {{ 'fa-triangle-exclamation' if risco.nivel == 'alto' else ('fa-gauge-high' if risco.nivel == 'medio' else 'fa-circle-check') }}"></i>
+          <b>{{ {'alto': 'Risco alto de parar', 'medio': 'Atenção', 'baixo': 'Dentro do intervalo normal'}[risco.nivel] }}</b>
+          <span class="mc-risco-prazo">{{ 'já passou do prazo' if risco.dias == 0 else '~' ~ risco.dias ~ ' dia(s)' }}</span>
+        </div>
+        <small>{{ risco.resumo }}</small>
+        {% if risco.motivos %}<small class="mc-risco-motivos">Pesa contra: {{ risco.motivos | join('; ') }}.</small>{% endif %}
+        <small class="mc-risco-nota">Confiança {{ risco.confianca }} — estimativa pelo histórico de
+          {{ risco.falhas }} ocorrência(s) desta máquina. Não prevê falha súbita.</small>
+      </div>
+    </div>
+    {% endif %}
     <div class="mc-bloco">
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <div class="mc-seg" id="segEscopo" role="group" aria-label="Escopo">
