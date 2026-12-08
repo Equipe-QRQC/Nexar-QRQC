@@ -3,6 +3,7 @@
 
 {% block head %}
 {% include 'partials/three_importmap.html' %}
+<link rel="stylesheet" href="/static/css/medidas_protetivas.css" />
 <style>
   .fb-topo { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
   .fb-resumo { display:flex; gap:8px; flex-wrap:wrap; }
@@ -301,6 +302,12 @@
     corpo.append(el('span', { class: `fb-chip ${m.status}`, style: 'align-self:flex-start' }, ic(STATUS[m.status].ic), STATUS[m.status].txt,
                     m.risco ? ' · risco para pessoas' : ''));
     corpo.append(blocoRisco(m.risco_parada));
+    const medidas = el('div', { class: 'fb-medidas' });
+    corpo.append(medidas);
+    // Sensores da máquina: carregados sob demanda, ao abrir o painel dela.
+    import('/static/js/medidas_protetivas.js').then(({ montarMedidas }) => {
+      if (selecionada === m.id) montarMedidas(medidas, m.id);
+    });
     if (m.abertas.length) {
       m.abertas.forEach(o => corpo.append(el('a', { class: 'fb-oc', href: `/ocorrencia/${o.id}` },
         o.descricao, el('small', {}, `#${o.id} · ${o.quando} · ${o.status} · impacto ${o.impacto || '—'}`,

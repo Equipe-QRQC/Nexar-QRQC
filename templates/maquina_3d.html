@@ -5,6 +5,7 @@
 {% include 'partials/three_importmap.html' %}
 <link rel="stylesheet" href="/static/css/viewer3d.css" />
 <link rel="stylesheet" href="/static/css/nova_ocorrencia.css" />
+<link rel="stylesheet" href="/static/css/medidas_protetivas.css" />
 <style>
   .mc-layout { display:grid; grid-template-columns: minmax(0, 1fr) 400px; height: calc(100vh - 60px); min-height: 560px; }
   .mc-palco { display:flex; flex-direction:column; min-width:0; min-height:0; border-right:1px solid var(--border); }
@@ -103,6 +104,7 @@
       </div>
     </div>
     {% endif %}
+    <div class="mc-bloco" id="blocoMedidas"></div>
     <div class="mc-bloco">
       <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <div class="mc-seg" id="segEscopo" role="group" aria-label="Escopo">
@@ -130,4 +132,8 @@
 {% block scripts %}
 <script>window.MAQUINA_3D = { id: {{ m.id }} };</script>
 <script type="module" src="/static/js/maquina_3d.js"></script>
+<script type="module">
+  import { montarMedidas } from '/static/js/medidas_protetivas.js';
+  montarMedidas(document.getElementById('blocoMedidas'), {{ m.id }});
+</script>
 {% endblock %}

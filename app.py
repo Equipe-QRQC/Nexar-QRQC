@@ -33,6 +33,7 @@ import empresa
 import indicadores
 import cad_import
 import risco_parada
+import sensores
 
 load_dotenv()
 
@@ -2629,6 +2630,30 @@ def mapa_fabrica():
 @login_required
 def api_mapa_fabrica():
     return jsonify(dados_mapa_fabrica())
+
+
+@app.route("/api/maquinas/<int:mid>/sensores")
+@login_required
+def api_sensores(mid: int):
+    """
+    Leituras de sensor da máquina e as medidas protetivas que elas pedem.
+
+    ATENÇÃO: hoje os valores são SIMULADOS (sensores.py) — a resposta traz
+    "simulado": true e a tela é obrigada a mostrar o aviso. Quando o sensor
+    físico for instalado, só sensores.py muda.
+    """
+    conn = get_db()
+    m = conn.execute("SELECT id, nome, modelo_3d FROM maquinas WHERE id = ?", (mid,)).fetchone()
+    if not m:
+        conn.close()
+        return jsonify({"erro": "Máquina não encontrada"}), 404
+    risco = risco_parada.para_maquina(conn, mid)
+    conn.close()
+    componentes = modelos_3d.componentes_da_config(modelos_3d.ler_config(m["modelo_3d"]))
+    dados = sensores.leituras(mid, componentes, risco)
+    dados["maquina"] = m["nome"]
+    dados["risco"] = risco
+    return jsonify(dados)
 
 
 @app.route("/api/fabrica/posicoes", methods=["POST"])
